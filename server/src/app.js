@@ -3,10 +3,9 @@ import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
-import dotenv from 'dotenv'
-import healthRoutes from './routes/health.routes.js'
 
-dotenv.config()
+import { env } from './config/env.js'
+import { getDBStatus } from './config/db.js'
 
 const app = express()
 
@@ -15,7 +14,7 @@ app.use(helmet())
 
 // CORS configuration
 app.use(cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: env.CLIENT_URL,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
 }))
 
@@ -23,10 +22,10 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }))
 app.use(express.urlencoded({ extended: true }))
 
-// HTTP request logging
+// Request logging
 app.use(morgan('dev'))
 
-// API welcome endpoint
+// Welcome endpoint
 app.get('/', (req, res) => {
     res.status(200).json({
         success: true,
@@ -35,8 +34,20 @@ app.get('/', (req, res) => {
     })
 })
 
-// Health check routes
-app.use('/api/health', healthRoutes)
+// Database health endpoint
+app.get('/api/health', (req, res) => {
+    const database = getDBStatus()
+
+    const healthy = database.status === 'connected'
+
+    res.status(healthy ? 200 : 503).json({
+        success: healthy,
+        service: 'TravelNepal AI Express Server',
+        status: healthy ? 'healthy' : 'degraded',
+        database,
+        timestamp: new Date().toISOString(),
+    })
+})
 
 // 404 handler
 app.use((req, res) => {
@@ -48,11 +59,13 @@ app.use((req, res) => {
 
 // Central error handler
 app.use((err, req, res, next) => {
-    console.error(err.stack)
+    console.error('Application error:', err.name || 'Unknown error')
 
     res.status(err.status || 500).json({
         success: false,
-        message: err.status ? err.message : 'Internal server error',
+        message: err.status
+            ? err.message
+            : 'Internal server error',
     })
 })
 
