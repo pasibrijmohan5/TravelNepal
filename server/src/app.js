@@ -12,6 +12,9 @@ import authRoutes from './routes/auth.routes.js';
 
 import adminRoutes from './routes/admin.routes.js';
 
+import partnerRoutes from './routes/partner.routes.js';
+import adminPartnerRoutes from './routes/adminPartner.routes.js';
+
 const app = express();
 
 // ==========================================
@@ -84,6 +87,9 @@ app.get('/api/health', (req, res) => {
 app.use('/api/v1/auth', authRoutes);
 
 app.use('/api/v1/admin', adminRoutes);
+
+app.use('/api/v1/partners', partnerRoutes);
+app.use('/api/v1/admin/partners', adminPartnerRoutes);
 
 // ==========================================
 // 8. 404 HANDLER

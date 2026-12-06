@@ -24,7 +24,7 @@ import {
     logoutAllDevices
 } from '../services/auth.service.js';
 
-import { clearRefreshCookie } from '../services/token.service.js';
+
 
 // ==========================================
 // TOURIST REGISTRATION CONTROLLER

@@ -107,3 +107,74 @@ export const changePasswordSchema = z.object({
         path: ['newPassword']
     }
 );
+
+export const partnerApplicationSchema = z.object({
+    partnerType: z.enum(
+        ['agency', 'hotel_owner', 'tour_guide']
+    ),
+
+    businessName: z.string()
+        .trim()
+        .max(150)
+        .optional(),
+
+    applicantName: z.string()
+        .trim()
+        .min(2)
+        .max(100),
+
+    contactEmail: z.string()
+        .trim()
+        .email()
+        .max(254)
+        .transform(value => value.toLowerCase()),
+
+    contactPhone: z.string()
+        .trim()
+        .min(7)
+        .max(25),
+
+    address: z.string()
+        .trim()
+        .min(3)
+        .max(300),
+
+    description: z.string()
+        .trim()
+        .min(10)
+        .max(2000),
+
+    registrationNumber: z.string()
+        .trim()
+        .max(100)
+        .optional()
+}).strict().refine(
+    data => {
+        if (
+            data.partnerType === 'agency' ||
+            data.partnerType === 'hotel_owner'
+        ) {
+            return Boolean(data.businessName);
+        }
+
+        return true;
+    },
+    {
+        message: 'Business name is required for agencies and hotel owners.',
+        path: ['businessName']
+    }
+);
+
+export const adminDecisionSchema = z.object({
+    adminRemarks: z.string()
+        .trim()
+        .max(1000)
+        .optional()
+}).strict();
+
+export const adminRejectionSchema = z.object({
+    adminRemarks: z.string()
+        .trim()
+        .min(5, 'Please provide a rejection reason.')
+        .max(1000)
+}).strict();
