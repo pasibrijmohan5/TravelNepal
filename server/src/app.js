@@ -1,44 +1,72 @@
 
-import express from 'express'
-import cors from 'cors'
-import helmet from 'helmet'
-import morgan from 'morgan'
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import cookieParser from 'cookie-parser';
 
-import { env } from './config/env.js'
-import { getDBStatus } from './config/db.js'
+import { env } from './config/env.js';
+import { getDBStatus } from './config/db.js';
+import authRoutes from './routes/auth.routes.js';
 
-const app = express()
 
-// Security middleware
-app.use(helmet())
+import adminRoutes from './routes/admin.routes.js';
 
-// CORS configuration
+const app = express();
+
+// ==========================================
+// 1. SECURITY MIDDLEWARE
+// ==========================================
+
+app.use(helmet());
+
+// ==========================================
+// 2. CORS CONFIGURATION
+// ==========================================
+
 app.use(cors({
     origin: env.CLIENT_URL,
+    credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-}))
+    allowedHeaders: ['Content-Type', 'Authorization'],
+}));
 
-// Request parsing
-app.use(express.json({ limit: '1mb' }))
-app.use(express.urlencoded({ extended: true }))
+// ==========================================
+// 3. REQUEST PARSING
+// ==========================================
 
-// Request logging
-app.use(morgan('dev'))
+app.use(express.json({ limit: '10kb' }));
+app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
-// Welcome endpoint
+// Parse cookies for refresh-token authentication
+app.use(cookieParser());
+
+// ==========================================
+// 4. REQUEST LOGGING
+// ==========================================
+
+app.use(morgan('dev'));
+
+// ==========================================
+// 5. WELCOME ENDPOINT
+// ==========================================
+
 app.get('/', (req, res) => {
     res.status(200).json({
         success: true,
         message: 'Welcome to TravelNepal AI API',
         version: '1.0.0',
-    })
-})
+    });
+});
 
-// Database health endpoint
+// ==========================================
+// 6. DATABASE HEALTH ENDPOINT
+// ==========================================
+
 app.get('/api/health', (req, res) => {
-    const database = getDBStatus()
+    const database = getDBStatus();
 
-    const healthy = database.status === 'connected'
+    const healthy = database.status === 'connected';
 
     res.status(healthy ? 200 : 503).json({
         success: healthy,
@@ -46,27 +74,41 @@ app.get('/api/health', (req, res) => {
         status: healthy ? 'healthy' : 'degraded',
         database,
         timestamp: new Date().toISOString(),
-    })
-})
+    });
+});
 
-// 404 handler
+// ==========================================
+// 7. AUTHENTICATION ROUTES
+// ==========================================
+
+app.use('/api/v1/auth', authRoutes);
+
+app.use('/api/v1/admin', adminRoutes);
+
+// ==========================================
+// 8. 404 HANDLER
+// ==========================================
+
 app.use((req, res) => {
     res.status(404).json({
         success: false,
         message: 'API endpoint not found',
-    })
-})
+    });
+});
 
-// Central error handler
+// ==========================================
+// 9. CENTRAL ERROR HANDLER
+// ==========================================
+
 app.use((err, req, res, next) => {
-    console.error('Application error:', err.name || 'Unknown error')
+    console.error('Application error:', err.name || 'Unknown error');
 
     res.status(err.status || 500).json({
         success: false,
         message: err.status
             ? err.message
             : 'Internal server error',
-    })
-})
+    });
+});
 
-export default app
+export default app;
