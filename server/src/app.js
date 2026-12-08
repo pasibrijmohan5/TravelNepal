@@ -8,13 +8,16 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { getDBStatus } from './config/db.js';
 import authRoutes from './routes/auth.routes.js';
-
+import partnerDocumentRoutes from './routes/partnerDocument.routes.js';
 
 import adminRoutes from './routes/admin.routes.js';
 
 import partnerRoutes from './routes/partner.routes.js';
+import adminDocumentRoutes from './routes/adminDocument.routes.js';
+import partnerResubmissionRoutes from './routes/partnerResubmission.routes.js';
 import adminPartnerRoutes from './routes/adminPartner.routes.js';
-
+import destinationRoutes from './routes/destination.routes.js';
+import adminDestinationRoutes from './routes/adminDestination.routes.js';
 const app = express();
 
 // ==========================================
@@ -89,8 +92,15 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/admin', adminRoutes);
 
 app.use('/api/v1/partners', partnerRoutes);
+app.use('/api/v1/partners', partnerDocumentRoutes);
+app.use('/api/v1/admin/partners', adminDocumentRoutes);
+app.use('/api/v1/partners', partnerResubmissionRoutes);
 app.use('/api/v1/admin/partners', adminPartnerRoutes);
+// Public destination routes
+app.use('/api/v1/destinations', destinationRoutes);
 
+// Admin destination routes
+app.use('/api/v1/admin/destinations', adminDestinationRoutes);
 // ==========================================
 // 8. 404 HANDLER
 // ==========================================

@@ -17,8 +17,8 @@ const validate = (schema) => {
 
         req.validatedBody = result.data;
 
-        next();
+        return next();
     };
 };
-
+export { validate };
 export default validate;

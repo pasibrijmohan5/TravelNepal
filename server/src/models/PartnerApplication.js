@@ -1,6 +1,82 @@
 
 import mongoose from 'mongoose';
 
+// ==========================================
+// 1. Partner Document Schema
+// ==========================================
+
+const partnerDocumentSchema = new mongoose.Schema(
+    {
+        originalName: {
+            type: String,
+            required: true,
+            trim: true,
+            maxlength: 255
+        },
+
+        storageKey: {
+            type: String,
+            required: true
+        },
+
+        mimeType: {
+            type: String,
+            required: true,
+            enum: [
+                'application/pdf',
+                'image/jpeg',
+                'image/png'
+            ]
+        },
+
+        size: {
+            type: Number,
+            required: true,
+            min: 1,
+            max: 5 * 1024 * 1024
+        },
+
+        documentType: {
+            type: String,
+            required: true,
+            enum: [
+                'business_registration',
+                'hotel_registration',
+                'guide_license',
+                'qualification_certificate',
+                'ownership_document',
+                'other'
+            ]
+        },
+
+        uploadedAt: {
+            type: Date,
+            default: Date.now
+        },
+
+        verificationStatus: {
+            type: String,
+            enum: ['pending', 'verified', 'rejected'],
+            default: 'pending'
+        },
+
+        adminRemarks: {
+            type: String,
+            trim: true,
+            maxlength: 500,
+            default: ''
+        }
+    },
+    {
+        timestamps: false
+    }
+);
+
+
+// ==========================================
+// 2. Partner Application Schema
+// ==========================================
+
 const partnerApplicationSchema = new mongoose.Schema(
     {
         userId: {
@@ -64,6 +140,17 @@ const partnerApplicationSchema = new mongoose.Schema(
             maxlength: 100
         },
 
+        // ==================================
+        // 3. New Secure Documents Field
+        // ==================================
+
+        documents: {
+            type: [partnerDocumentSchema],
+            default: []
+        },
+
+        // Retained for compatibility with existing Task 3.7 code.
+        // New secure uploads should use documents instead.
         documentUrls: {
             type: [String],
             default: []
@@ -99,10 +186,20 @@ const partnerApplicationSchema = new mongoose.Schema(
     }
 );
 
+
+// ==========================================
+// 4. Database Index
+// ==========================================
+
 partnerApplicationSchema.index({
     status: 1,
     createdAt: -1
 });
+
+
+// ==========================================
+// 5. Create and Export Model
+// ==========================================
 
 const PartnerApplication = mongoose.model(
     'PartnerApplication',

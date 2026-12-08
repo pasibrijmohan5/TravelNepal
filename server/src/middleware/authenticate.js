@@ -6,7 +6,10 @@ const authenticate = async (req, res, next) => {
     try {
         const authorization = req.headers.authorization;
 
-        if (!authorization || !authorization.startsWith('Bearer ')) {
+        if (
+            !authorization ||
+            !authorization.startsWith('Bearer ')
+        ) {
             return res.status(401).json({
                 success: false,
                 message: 'Authentication required. Please provide an access token.'
@@ -38,11 +41,9 @@ const authenticate = async (req, res, next) => {
             }
         );
 
-
         const user = await User.findById(decoded.sub).select(
             '_id name email role status emailVerifiedAt passwordChangedAt'
         );
-
 
         if (!user) {
             return res.status(401).json({
@@ -67,7 +68,8 @@ const authenticate = async (req, res, next) => {
 
         if (
             user.passwordChangedAt &&
-            decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)
+            decoded.iat <
+            Math.floor(user.passwordChangedAt.getTime() / 1000)
         ) {
             return res.status(401).json({
                 success: false,
@@ -75,8 +77,7 @@ const authenticate = async (req, res, next) => {
             });
         }
 
-
-        // Always use the current database role, not the JWT role.
+        // Always use the current database role.
         req.user = {
             _id: user._id,
             name: user.name,
@@ -85,7 +86,7 @@ const authenticate = async (req, res, next) => {
             status: user.status
         };
 
-        next();
+        return next();
 
     } catch (error) {
         if (error.name === 'TokenExpiredError') {
@@ -95,14 +96,17 @@ const authenticate = async (req, res, next) => {
             });
         }
 
-        if (error.name === 'JsonWebTokenError') {
+        if (
+            error.name === 'JsonWebTokenError' ||
+            error.name === 'NotBeforeError'
+        ) {
             return res.status(401).json({
                 success: false,
-                message: 'Invalid access token.'
+                message: 'Invalid or inactive access token.'
             });
         }
 
-        next(error);
+        return next(error);
     }
 };
 

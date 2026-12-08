@@ -4,6 +4,62 @@ import mongoose from 'mongoose';
 import User from '../models/user.js';
 import PartnerApplication from '../models/PartnerApplication.js';
 
+// ==========================================
+// REQUIRED PARTNER DOCUMENT TYPES
+// ==========================================
+
+const REQUIRED_DOCUMENT_TYPES = {
+    agency: ['business_registration'],
+    hotel_owner: ['hotel_registration', 'ownership_document'],
+    tour_guide: ['guide_license']
+};
+
+// ==========================================
+// VALIDATE REQUIRED PARTNER DOCUMENTS
+// ==========================================
+
+const validateRequiredPartnerDocuments = (application) => {
+    const requiredTypes = REQUIRED_DOCUMENT_TYPES[application.partnerType];
+
+    if (!requiredTypes) {
+        const error = new Error('Unsupported partner type.');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const documents = application.documents || [];
+
+    const latestDocuments = requiredTypes.map((type) => {
+        const matchingDocuments = documents
+            .filter((document) => document.documentType === type)
+            .sort(
+                (a, b) =>
+                    new Date(b.uploadedAt).getTime() -
+                    new Date(a.uploadedAt).getTime()
+            );
+
+        return matchingDocuments[0] || null;
+    });
+
+    const hasVerifiedRequiredDocument = latestDocuments.some(
+        (document) =>
+            document &&
+            document.verificationStatus === 'verified'
+    );
+
+    if (!hasVerifiedRequiredDocument) {
+        const error = new Error(
+            `Partner approval requires a verified document: ${requiredTypes.join(' or ')}.`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+};
+
+// ==========================================
+// COMMON ERROR HELPER
+// ==========================================
+
 const createError = (message, statusCode) => {
     const error = new Error(message);
     error.statusCode = statusCode;
@@ -22,7 +78,10 @@ export const submitPartnerApplication = async (userId, data) => {
     }
 
     if (user.role !== 'tourist') {
-        throw createError('Only tourist accounts can apply for partner access.', 403);
+        throw createError(
+            'Only tourist accounts can apply for partner access.',
+            403
+        );
     }
 
     const existingApplication = await PartnerApplication.findOne({
@@ -44,7 +103,6 @@ export const submitPartnerApplication = async (userId, data) => {
     return application;
 };
 
-
 // ==========================================
 // GET MY APPLICATION
 // ==========================================
@@ -54,7 +112,6 @@ export const getMyPartnerApplication = async (userId) => {
         .select('-documentUrls')
         .lean();
 };
-
 
 // ==========================================
 // ADMIN: GET APPLICATIONS
@@ -73,7 +130,6 @@ export const getPartnerApplications = async (status) => {
         .sort({ createdAt: -1 })
         .lean();
 };
-
 
 // ==========================================
 // ADMIN: APPROVE APPLICATION
@@ -106,6 +162,9 @@ export const approvePartnerApplication = async (
                 );
             }
 
+            // Require verified documents before approval.
+            validateRequiredPartnerDocuments(application);
+
             const user = await User.findById(application.userId)
                 .session(session);
 
@@ -123,11 +182,12 @@ export const approvePartnerApplication = async (
                 );
             }
 
+            // Promote tourist to partner.
             user.role = application.partnerType;
             await user.save({ session });
 
             application.status = 'approved';
-            application.adminRemarks = adminRemarks;
+            application.adminRemarks = adminRemarks.trim();
             application.reviewedBy = adminId;
             application.reviewedAt = new Date();
 
@@ -142,7 +202,6 @@ export const approvePartnerApplication = async (
         await session.endSession();
     }
 };
-
 
 // ==========================================
 // ADMIN: REJECT APPLICATION
@@ -191,4 +250,64 @@ export const rejectPartnerApplication = async (
     }
 
     return application;
+};
+
+// ==========================================
+// PARTNER: RESUBMIT REJECTED APPLICATION
+// ==========================================
+
+export const resubmitPartnerApplication = async (userId) => {
+    const application = await PartnerApplication.findOne({ userId });
+
+    if (!application) {
+        throw createError('Partner application not found.', 404);
+    }
+
+    if (application.status !== 'rejected') {
+        throw createError(
+            'Only rejected applications can be resubmitted.',
+            400
+        );
+    }
+
+    const requiredTypes = REQUIRED_DOCUMENT_TYPES[application.partnerType];
+
+    if (!requiredTypes) {
+        throw createError('Unsupported partner type.', 400);
+    }
+
+    const documents = application.documents || [];
+
+    // Require a new required document uploaded after rejection.
+    const hasNewRequiredDocument = documents.some((document) => {
+        const isRequiredType = requiredTypes.includes(document.documentType);
+
+        const uploadedAfterRejection =
+            document.uploadedAt &&
+            application.reviewedAt &&
+            new Date(document.uploadedAt).getTime() >
+            new Date(application.reviewedAt).getTime();
+
+        return isRequiredType && uploadedAfterRejection;
+    });
+
+    if (!hasNewRequiredDocument) {
+        throw createError(
+            'Upload a corrected required document before resubmitting.',
+            400
+        );
+    }
+
+    application.status = 'pending';
+    application.adminRemarks = '';
+    application.reviewedBy = null;
+    application.reviewedAt = null;
+
+    await application.save();
+
+    return {
+        id: application._id,
+        status: application.status,
+        message: 'Your application has been resubmitted for review.'
+    };
 };
